@@ -11,107 +11,75 @@ from datetime import datetime
 from collections import defaultdict
 
 # ── Config ──────────────────────────────────────────────────────────
-EXPORT_PATH = "/Users/Zlatismac/Downloads/data-a1f1e5b1-5824-4aad-8d60-2e94b0a191bb-1776343042-a15a72ce-batch-0000/conversations.json"
-VAULT_DIR = os.path.expanduser("~/Desktop/my-second-brain/claude-history")
+# Set these via environment variables or edit directly:
+#   EXPORT_PATH: path to your Claude.ai conversations.json export
+#   VAULT_DIR: path to your Obsidian vault output directory
+EXPORT_PATH = os.environ.get("EXPORT_PATH", "./conversations.json")
+VAULT_DIR = os.environ.get("VAULT_DIR", "./output/claude-history")
 
 # ── Personal topics to EXCLUDE ──────────────────────────────────────
+# Add regex patterns for conversation topics you want to skip.
+# These are matched against conversation name + first human message.
 PERSONAL_PATTERNS = [
-    # Health / fitness
-    r'lip sore|infection|ernia|gym|entrenamiento|ganar cinco kilos',
-    # Gaming
-    r'caitlyn|matchup|bronze|challenger|campeones para llegar',
-    # Travel
-    r'itinerario.*sofia|itinerario.*plovdiv',
-    # Esoteric / personal
-    r'supernatural|hidden powers|sentidos tiene el ser humano|senses and perception',
-    # Hardware hobby
-    r'construir tu primer móvil|hardware para construir',
-    # Pure greetings (no substance)
-    r'^greeting$|^greeting in|^vale$|^greeting king',
-    # Generic / non-business
-    r'compound interest|explicación de un tema|bolos con ernia',
-    # Claude setup (meta, not business content)
-    r'claude code auth|cambiar modelo de claude|opening claude in the terminal',
-    r'conectar claude code|agregar client_id',
-    r'introduction to sql',
+    # Examples — customize for your own conversations:
+    # r'health|fitness|gym',
+    # r'gaming|matchup',
+    # r'travel|itinerary',
+    r'^greeting$|^greeting in',  # pure greetings with no substance
 ]
 PERSONAL_RE = re.compile('|'.join(PERSONAL_PATTERNS), re.IGNORECASE)
 
 # ── Category definitions ────────────────────────────────────────────
 # Each category: (folder_name, display_name, keyword_patterns)
+# Customize these categories and keyword patterns for your own conversations.
 CATEGORIES = [
     ("01-branding-marketing", "Branding & Marketing", [
         r'brand', r'logo', r'instagram', r'linkedin', r'social media',
         r'content.*strat', r'marketing', r'carousel', r'\bad[s ]',
-        r'advertising', r'reel', r'tiktok', r'video.*viral', r'viral',
-        r'scraper', r'perfil', r'posicionamiento', r'bio de instagram',
-        r'avatar', r'contenido.*detallado', r'endorsement', r'higgsfield',
-        r'motion graphics', r'branding', r'visual identity', r'UTM',
-        r'unlearning.*marketing', r'social media.*team',
+        r'advertising', r'reel', r'tiktok', r'video.*viral',
+        r'motion graphics', r'branding', r'visual identity',
     ]),
-    ("02-product-minimal", "Product & MINIMAL", [
-        r'minimal', r'product bible', r'módulo', r'infoproduct',
-        r'blackwolf.*landing', r'blackwolf.*design', r'blackwolf.*presentation',
-        r'interinfinito', r'blackwolf.*track record', r'biblia de blackwolf',
-        r'quién es blackwolf', r'blackwolf.*file org', r'landing page',
+    ("02-product", "Product", [
+        r'product', r'feature', r'roadmap', r'module',
+        r'landing page', r'infoproduct',
     ]),
     ("03-sales-strategy", "Sales & Strategy", [
-        r'sales', r'ventas', r'funnel', r'outbound', r'cold call',
-        r'prospecting', r'ICP', r'pricing', r'precios', r'discovery',
-        r'дисковъри', r'продажб', r'недоверие', r'closing', r'monetización',
-        r'lanzamiento', r'improving sales', r'bot de discovery',
-        r'shifting.*market', r'english market', r'bulgarian market',
+        r'sales', r'funnel', r'outbound', r'cold call',
+        r'prospecting', r'ICP', r'pricing', r'discovery',
+        r'closing', r'improving sales',
     ]),
     ("04-clients-projects", "Client Projects", [
-        r'фаворит', r'белани', r'момчил', r'ивама', r'зехира',
-        r'emko', r'dragma', r'hugo casal', r'nayra', r'abel',
-        r'araminda', r'casa ca', r'детски кът', r'счетоводна',
-        r'козметичн', r'хотел.*приморско', r'парке', r'уебсайт фирма',
-        r'ceogrowth', r'golden world', r'luxury design',
+        # Add your own client name patterns here
+        r'client project', r'deliverable',
     ]),
     ("05-contracts-legal", "Contracts & Legal", [
-        r'contrat', r'contract', r'factura', r'invoice', r'comisión',
-        r'vesting', r'partnership', r'colaboración', r'asociación',
-        r'договор', r'подпис', r'дилема.*договор', r'спиране.*договор',
-        r'документи.*подпис', r'firma', r'docusa',
+        r'contract', r'invoice', r'partnership',
+        r'vesting', r'legal',
     ]),
-    ("06-eu-grants", "EU Grants & Digitalization (Bulgaria)", [
-        r'европ', r'фондове', r'финансиране', r'дигитализац',
-        r'ИСУМ', r'бенефициент', r'програма.*стартъп', r'грант',
-        r'субсид', r'kit digital', r'70%.*финансиране',
-        r'женски стартъп', r'предложение.*дигитализ',
-        r'киберсигурност.*дигитализ', r'облачен проект.*европ',
-        r'приоритетни фирми',
-    ]),
-    ("07-automation-n8n", "Automation & n8n", [
+    ("06-automation", "Automation & Workflows", [
         r'n8n', r'automat.*workflow', r'automat.*onboarding',
-        r'webhook', r'workflow', r'automat.*ventas',
-        r'automat.*formularios',
+        r'webhook', r'workflow', r'zapier', r'make\.com',
     ]),
-    ("08-operations-systems", "Operations & Systems", [
-        r'\berp\b', r'\bcrm\b', r'система', r'roadmap',
-        r'infraestructura', r'stack', r'migración', r'archiv',
-        r'информационна', r'виртуално архивир',
+    ("07-operations-systems", "Operations & Systems", [
+        r'\berp\b', r'\bcrm\b', r'roadmap',
+        r'infrastructure', r'stack', r'migration',
     ]),
-    ("09-ai-tools", "AI Tools & Agents", [
-        r'AI agent', r'agente.*IA', r'\bMCP\b', r'\bLLM\b',
-        r'abacus', r'AI решения', r'HUMINT', r'IA para',
-        r'AI.*ecosystem', r'understanding MCP', r'ejecutar LLM',
+    ("08-ai-tools", "AI Tools & Agents", [
+        r'AI agent', r'\bMCP\b', r'\bLLM\b',
+        r'AI.*ecosystem', r'claude', r'GPT',
     ]),
-    ("10-finance-admin", "Finance & Admin", [
-        r'cuenta bancaria', r'mercury', r'paypal', r'transferencia',
-        r'\bEIN\b', r'contabilidad', r'inversión', r'financier',
-        r'\bDNS\b', r'dominio', r'google workspace', r'gmail',
-        r'calendly', r'suscripción', r'BBVA', r'namecheap',
+    ("09-finance-admin", "Finance & Admin", [
+        r'bank account', r'paypal', r'transfer',
+        r'accounting', r'investment', r'finance',
+        r'DNS', r'domain', r'google workspace',
     ]),
-    ("11-team-leadership", "Team & Leadership", [
-        r'\bteam\b', r'equipo', r'mentorship', r'mentor(?!ia)',
-        r'\bCOO\b', r'account manager', r'AI specialist.*profesor',
-        r'plan de estudios',
+    ("10-team-leadership", "Team & Leadership", [
+        r'\bteam\b', r'mentorship', r'hiring',
+        r'\bCOO\b', r'account manager',
     ]),
-    ("12-presentations", "Presentations & Docs", [
-        r'презентац', r'presentation', r'webpage.*deploy',
-        r'website.*deploy', r'vertex', r'оферта(?!.*búlgaro)',
+    ("11-presentations", "Presentations & Docs", [
+        r'presentation', r'webpage.*deploy',
+        r'website.*deploy', r'pitch deck',
     ]),
 ]
 

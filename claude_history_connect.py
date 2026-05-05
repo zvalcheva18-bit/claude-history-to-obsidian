@@ -7,35 +7,18 @@ Creates connections between related conversations via shared entities.
 import os, re
 from collections import defaultdict
 
-VAULT_DIR = os.path.expanduser("~/Desktop/my-second-brain/claude-history")
+VAULT_DIR = os.environ.get("VAULT_DIR", "./output/claude-history")
 HUBS_DIR = os.path.join(VAULT_DIR, "00-hubs")
 
 # ── Entity definitions ──────────────────────────────────────────────
 # (entity_name, patterns, hub_category)
 # hub_category groups entities into hub notes
+# Customize these for your own conversations and business context.
 
 ENTITIES = {
     # ── Clients ──
-    'Фаворит Мебели':       ([r'фаворит мебели', r'фаворит'], 'client'),
-    'Белани':                ([r'белани'], 'client'),
-    'Момчил':                ([r'момчил'], 'client'),
-    'Зехира':                ([r'зехира', r'[Zz]ahira'], 'client'),
-    'Emko Parket':           ([r'[Ee]mko'], 'client'),
-    'Dragma':                ([r'[Dd]ragma', r'FBA Academy'], 'client'),
-    'Nayra':                 ([r'[Nn]ayra'], 'client'),
-    'Abel':                  ([r'\bAbel\b'], 'client'),
-    'Hugo Casal':            ([r'[Hh]ugo [Cc]asal'], 'client'),
-    'Araminda Consulting':   ([r'[Aa]raminda'], 'client'),
-    'Casa Cabal':            ([r'[Cc]asa [Cc]a'], 'client'),
-    'Детски кът':            ([r'детски кът', r'[Дд]етски [Кк]ът'], 'client'),
-    'Rob Armour':            ([r'[Rr]ob [Aa]rmour'], 'client'),
-    'Golden World':          ([r'[Gg]olden [Ww]orld'], 'client'),
-    'Счетоводна къща':       ([r'счетоводна'], 'client'),
-    'Козметична фирма':      ([r'козметичн'], 'client'),
-    'Хотел Приморско':       ([r'хотел.*приморско', r'семеен хотел'], 'client'),
-    'Dissin Plast':          ([r'[Dd]issin.*[Pp]last'], 'client'),
-    'Luxury Design School':  ([r'[Ll]uxury [Dd]esign'], 'client'),
-    'ceogrowth':             ([r'ceogrowth'], 'client'),
+    # Add your own client names/patterns here, e.g.:
+    # 'Acme Corp':          ([r'[Aa]cme'], 'client'),
 
     # ── Tools & Platforms ──
     'n8n':                   ([r'\bn8n\b'], 'tool'),
@@ -45,39 +28,31 @@ ENTITIES = {
     'GHL / GoHighLevel':     ([r'\bGHL\b', r'GoHighLevel', r'HighLevel'], 'tool'),
     'Calendly':              ([r'\bCalendly\b'], 'tool'),
     'Google Workspace':      ([r'Google Workspace', r'\bGmail\b'], 'tool'),
-    'Higgsfield / KLING':    ([r'[Hh]iggsfield', r'\bKLING\b'], 'tool'),
     'ElevenLabs':            ([r'ElevenLabs'], 'tool'),
-    'Abacus AI':             ([r'[Aa]bacus'], 'tool'),
-    'Docusign / Docusa':     ([r'[Dd]ocu(sa|sign)'], 'tool'),
+    'Docusign':              ([r'[Dd]ocu(sa|sign)'], 'tool'),
     'MCP':                   ([r'\bMCP\b'], 'tool'),
     'Canva':                 ([r'\bCanva\b'], 'tool'),
     'Slack':                 ([r'\bSlack\b'], 'tool'),
 
     # ── Business themes ──
-    'BlackWolf Brand':       ([r'[Bb]lack\s*[Ww]olf'], 'theme'),
-    'MINIMAL Product':       ([r'\bMINIMAL\b'], 'theme'),
-    'EU Grants':             ([r'европроект', r'ИСУМ', r'бенефициент', r'дигитализаци.*програм', r'BG16RF', r'70%.*финансиране'], 'theme'),
     'Instagram':             ([r'\b[Ii]nstagram\b'], 'theme'),
     'LinkedIn':              ([r'\b[Ll]inked[Ii]n\b'], 'theme'),
-    'Content Strategy':      ([r'content.*strat', r'estrategia.*contenido', r'carousel'], 'theme'),
-    'Funnel & Ads':          ([r'funnel', r'ad.*campaign', r'advertising.*campaign'], 'theme'),
+    'Content Strategy':      ([r'content.*strat', r'carousel'], 'theme'),
+    'Funnel & Ads':          ([r'funnel', r'ad.*campaign'], 'theme'),
     'Outbound & Prospecting':([r'outbound', r'cold call', r'prospecting', r'\bICP\b'], 'theme'),
-    'Contracts & Legal':     ([r'contrat', r'договор', r'contract'], 'theme'),
-    'Invoicing':             ([r'factura', r'\binvoice\b', r'фактура'], 'theme'),
+    'Contracts & Legal':     ([r'contract', r'legal'], 'theme'),
+    'Invoicing':             ([r'\binvoice\b'], 'theme'),
     'Branding & Identity':   ([r'branding', r'brand.*identity', r'visual identity'], 'theme'),
-    'AI Characters':         ([r'AI character', r'avatar.*IA', r'AI avatar', r'avatar.*ventas'], 'theme'),
-    'Partnership & Equity':  ([r'partnership', r'vesting', r'asociación.*estratégica'], 'theme'),
-    'Bulgaria Market':       ([r'български.*пазар', r'Bulgarian market', r'Bulgaria.*digi'], 'theme'),
-    'Discovery Calls':       ([r'discovery', r'дисковъри'], 'theme'),
-    'Sales Skills':          ([r'sales skill', r'improving sales', r'недоверие.*продажб'], 'theme'),
-    'Pricing':               ([r'pricing', r'precios.*psicolog'], 'theme'),
+    'AI Agents':             ([r'AI agent', r'AI avatar'], 'theme'),
+    'Partnership & Equity':  ([r'partnership', r'vesting'], 'theme'),
+    'Discovery Calls':       ([r'discovery'], 'theme'),
+    'Sales Skills':          ([r'sales skill', r'improving sales'], 'theme'),
+    'Pricing':               ([r'pricing'], 'theme'),
     'Video Production':      ([r'motion graphics', r'viral video', r'video.*produc'], 'theme'),
-    'Startup Funding':       ([r'стартъп.*програм', r'програма.*стартъп', r'женски стартъп'], 'theme'),
-    'Presentations':         ([r'презентаци', r'presentation'], 'theme'),
+    'Presentations':         ([r'presentation'], 'theme'),
     'Onboarding Automation': ([r'onboarding'], 'theme'),
-    'Архивиране':            ([r'архивир', r'archiv.*system'], 'theme'),
     'Landing Page':          ([r'landing page'], 'theme'),
-    'DNS & Domains':         ([r'\bDNS\b', r'[Nn]amecheap', r'dominio'], 'theme'),
+    'DNS & Domains':         ([r'\bDNS\b', r'domain'], 'theme'),
 }
 
 
